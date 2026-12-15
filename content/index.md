@@ -36,6 +36,10 @@ cssclasses:
 
 <div class="home-recent">
   <p class="home-label">Recently added<span>近期更新</span></p>
+  <a class="recent-item" href="/body/1.-philosophy/organ-clock-子午流注">
+    <span class="recent-title">Organ Clock<span>子午流注</span></span>
+    <span class="recent-desc">An interactive clock of the twelve meridians: see which organ's qi is strongest right now.</span>
+  </a>
   <a class="recent-item" href="/body/3.-therapy/medicinal-mushroom-药用蘑菇">
     <span class="recent-title">Medicinal Mushroom<span>药用蘑菇</span></span>
     <span class="recent-desc">Six medicinal mushrooms at a glance: nature, benefits, compounds and extraction.</span>

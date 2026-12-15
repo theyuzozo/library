@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Organ Clock 子午流注 · Yu Zozo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f3ede0; --ink: #1a1816; --text: #24211d; --muted: #8a8172; --rule: #d6cbb4;
+    --green: #3f5a3c; --red: #a8342a; --blue: #2f5277; --ochre: #b0843a; --stone: #8c8a82;
+    --panel: rgba(255,255,255,0.28); --night: rgba(47,82,119,0.07); --day: rgba(176,132,58,0.07);
+    --en: "Garamond Premier Pro", "EB Garamond", Garamond, serif;
+    --zh: "FZKeBenFangSongS-R-GB", "FZKeBenFangSong-R-GBK", "Zhuque Fangsong", "STFangsong", "FangSong", "Songti SC", serif;
+  }
+  :root.dark {
+    --paper: #1c201e; --ink: #ece4d3; --text: #d9d1c0; --muted: #8f8879; --rule: #3a3f3b;
+    --green: #7f9e78; --red: #d07a5f; --blue: #8fabc9; --ochre: #c9a45c; --stone: #a7a49b;
+    --panel: rgba(255,255,255,0.03); --night: rgba(143,171,201,0.06); --day: rgba(201,164,92,0.05);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; color: var(--text); font-family: var(--en); }
+  body { padding: 8px 4px 16px; }
+  .wrap { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(260px, 0.75fr); gap: 32px; align-items: center; max-width: 1180px; margin: 0 auto; }
+  @media (max-width: 760px) { .wrap { grid-template-columns: 1fr; gap: 18px; } }
+  svg { width: 100%; height: auto; display: block; user-select: none; }
+  svg text { pointer-events: none; }
+  .en { font-family: var(--en); }
+  .it { font-family: var(--en); font-style: italic; }
+  .zh { font-family: var(--zh); }
+  .seg { cursor: pointer; outline: none; }
+  .seg .fill { transition: fill-opacity .25s, stroke .25s, stroke-width .25s; }
+  .seg:hover .fill, .seg:focus-visible .fill { fill-opacity: .32; }
+  .seg.selected .fill { fill-opacity: .38; stroke: var(--ink); stroke-width: 1.6; }
+  .seg.now .fill { stroke: var(--red); stroke-width: 2.4; }
+
+  .panel { border: 1px solid var(--rule); border-top: 3px solid var(--el, var(--green)); background: var(--panel); padding: 26px 26px 22px; min-height: 420px; }
+  .badge { font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .badge .zh { letter-spacing: .3em; text-transform: none; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); display: inline-block; animation: pulse 2s infinite; }
+  .badge.picked .dot { background: var(--muted); animation: none; }
+  @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
+  h1 { font-family: var(--en); font-weight: 500; font-size: 44px; line-height: 1.05; margin: 14px 0 2px; color: var(--ink); letter-spacing: .01em; }
+  .sub { font-family: var(--zh); font-size: 22px; color: var(--el, var(--muted)); letter-spacing: .2em; }
+  .meta { margin: 18px 0 0; padding: 12px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 17px; }
+  .meta dt { color: var(--muted); font-style: italic; }
+  .meta dd { margin: 0; }
+  .meta dd .zh { color: var(--muted); font-size: 15px; margin-left: 6px; }
+  .tip-title { margin: 18px 0 4px; font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); }
+  .tip-title .zh { letter-spacing: .3em; text-transform: none; margin-left: 6px; }
+  .tip { font-size: 19px; line-height: 1.45; margin: 0; }
+  .tip-zh { font-family: var(--zh); font-size: 16px; line-height: 1.6; color: var(--muted); margin: 4px 0 0; }
+  .actions { margin-top: 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  button.now-btn { font-family: var(--en); font-size: 15px; background: transparent; color: var(--green); border: 1px solid var(--rule); padding: 6px 14px; cursor: pointer; border-radius: 2px; }
+  button.now-btn:hover { color: var(--red); border-color: var(--red); }
+  button.now-btn[hidden] { display: none; }
+  .clock-time { font-style: italic; color: var(--muted); font-size: 15px; }
+  .hint { text-align: center; color: var(--muted); font-style: italic; font-size: 14px; margin-top: 6px; }
+  .hint .zh { font-style: normal; margin-left: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <svg id="clock" viewBox="0 0 1000 1000" role="img" aria-label="TCM organ clock"></svg>
+    <div class="hint">Hover or tap an organ to explore<span class="zh">点击脏腑查看</span></div>
+  </div>
+  <aside class="panel" id="panel" aria-live="polite">
+    <div class="badge" id="badge"><span class="dot"></span><span id="badgeText">Right now</span><span class="zh" id="badgeZh">此时</span></div>
+    <h1 id="pOrgan">Gallbladder</h1>
+    <div class="sub" id="pOrganZh">胆</div>
+    <dl class="meta">
+      <dt>Hours</dt><dd id="pHours"></dd>
+      <dt>Period</dt><dd id="pBranch"></dd>
+      <dt>Meridian</dt><dd id="pMeridian"></dd>
+      <dt>Element</dt><dd id="pElement"></dd>
+    </dl>
+    <p class="tip-title">In this time<span class="zh">养生之宜</span></p>
+    <p class="tip" id="pTip"></p>
+    <p class="tip-zh" id="pTipZh"></p>
+    <div class="actions">
+      <span class="clock-time" id="clockTime"></span>
+      <button class="now-btn" id="nowBtn" hidden>Back to now · 回到此时</button>
+    </div>
+  </aside>
+</div>
+
+<script>
+(function () {
+  const EL = {
+    Wood:  { v: "--green", zh: "木" },
+    Fire:  { v: "--red",   zh: "火" },
+    Earth: { v: "--ochre", zh: "土" },
+    Metal: { v: "--stone", zh: "金" },
+    Water: { v: "--blue",  zh: "水" },
+  };
+  // 12 two-hour periods, 子 (23–1) at the top, clockwise
+  const P = [
+    { br:"子", py:"Zi",   from:23, en:"Gallbladder",     zh:"胆",   el:"Wood",  mer:"Gallbladder Meridian of Foot-Shaoyang", merZh:"足少阳胆经",
+      tip:"Be asleep. Yang qi begins to stir, and rest now protects it.", tipZh:"宜熟睡。阳气初生，此时安眠以养阳。" },
+    { br:"丑", py:"Chou", from:1,  en:"Liver",           zh:"肝",   el:"Wood",  mer:"Liver Meridian of Foot-Jueyin", merZh:"足厥阴肝经",
+      tip:"Deep sleep lets the Liver store the blood and renew it.", tipZh:"宜深睡。人卧则血归于肝，肝藏血。" },
+    { br:"寅", py:"Yin",  from:3,  en:"Lung",            zh:"肺",   el:"Metal", mer:"Lung Meridian of Hand-Taiyin", merZh:"手太阴肺经",
+      tip:"Sleep on. The Lung sends qi and blood out to the whole body.", tipZh:"宜安睡。肺朝百脉，输布气血于全身。" },
+    { br:"卯", py:"Mao",  from:5,  en:"Large Intestine", zh:"大肠", el:"Metal", mer:"Large Intestine Meridian of Hand-Yangming", merZh:"手阳明大肠经",
+      tip:"Rise with the light, drink warm water, and empty the bowels.", tipZh:"宜起床，饮一杯温水，排便。" },
+    { br:"辰", py:"Chen", from:7,  en:"Stomach",         zh:"胃",   el:"Earth", mer:"Stomach Meridian of Foot-Yangming", merZh:"足阳明胃经",
+      tip:"Eat a warm, nourishing breakfast: the Stomach receives best now.", tipZh:"宜吃温热、营养的早餐，胃气最旺。" },
+    { br:"巳", py:"Si",   from:9,  en:"Spleen",          zh:"脾",   el:"Earth", mer:"Spleen Meridian of Foot-Taiyin", merZh:"足太阴脾经",
+      tip:"The Spleen transforms food into qi. Good hours for focused work.", tipZh:"脾主运化。宜专注工作、学习。" },
+    { br:"午", py:"Wu",   from:11, en:"Heart",           zh:"心",   el:"Fire",  mer:"Heart Meridian of Hand-Shaoyin", merZh:"手少阴心经",
+      tip:"Eat lunch, then rest the Heart with a short nap or quiet pause.", tipZh:"宜午餐，并小憩片刻以养心。" },
+    { br:"未", py:"Wei",  from:13, en:"Small Intestine", zh:"小肠", el:"Fire",  mer:"Small Intestine Meridian of Hand-Taiyang", merZh:"手太阳小肠经",
+      tip:"The Small Intestine separates the clear from the turbid. Sip water, keep activity light.", tipZh:"小肠分清泌浊。宜多饮水，活动宜缓。" },
+    { br:"申", py:"Shen", from:15, en:"Bladder",         zh:"膀胱", el:"Water", mer:"Bladder Meridian of Foot-Taiyang", merZh:"足太阳膀胱经",
+      tip:"Energy is high: drink water, study, or move the body.", tipZh:"精力充沛。宜饮水、学习或运动。" },
+    { br:"酉", py:"You",  from:17, en:"Kidney",          zh:"肾",   el:"Water", mer:"Kidney Meridian of Foot-Shaoyin", merZh:"足少阴肾经",
+      tip:"The Kidney stores essence. Slow down and keep dinner light.", tipZh:"肾藏精。宜放缓节奏，晚餐清淡。" },
+    { br:"戌", py:"Xu",   from:19, en:"Pericardium",     zh:"心包", el:"Fire",  mer:"Pericardium Meridian of Hand-Jueyin", merZh:"手厥阴心包经",
+      tip:"Relax and keep the heart at ease: gentle company, a calm walk.", tipZh:"宜放松心情，与亲人相伴，散步舒缓。" },
+    { br:"亥", py:"Hai",  from:21, en:"San Jiao",        zh:"三焦", el:"Fire",  mer:"San Jiao Meridian of Hand-Shaoyang", merZh:"手少阳三焦经",
+      tip:"Wind down, quiet the mind, and prepare for sleep.", tipZh:"宜静心，准备入睡。" },
+  ];
+
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.getElementById("clock");
+  const C = 500;
+  const R = { out: 470, hr: 449, brO: 430, brI: 372, orI: 238, elI: 200, ctr: 192 };
+  const pt = (r, deg) => { const a = (deg - 90) * Math.PI / 180; return [C + r * Math.cos(a), C + r * Math.sin(a)]; };
+  const arc = (r1, r2, a1, a2) => {
+    const [x1,y1]=pt(r2,a1), [x2,y2]=pt(r2,a2), [x3,y3]=pt(r1,a2), [x4,y4]=pt(r1,a1);
+    const lg = ((a2 - a1) % 360) > 180 ? 1 : 0;
+    return `M${x1},${y1} A${r2},${r2} 0 ${lg} 1 ${x2},${y2} L${x3},${y3} A${r1},${r1} 0 ${lg} 0 ${x4},${y4} Z`;
+  };
+  const el = (tag, attrs, parent = svg, text) => {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (text != null) n.textContent = text;
+    parent.appendChild(n); return n;
+  };
+  const cv = v => `var(${v})`;
+  const pad = n => String(n).padStart(2, "0");
+  const hrs = f => `${pad(f)}:00–${pad((f + 2) % 24)}:00`;
+
+  // day / night wash on the hour ring
+  el("path", { d: arc(R.brO, R.out, -90, 90), fill: cv("--night") });
+  el("path", { d: arc(R.brO, R.out, 90, 270), fill: cv("--day") });
+  el("circle", { cx: C, cy: C, r: R.out, fill: "none", stroke: cv("--ink"), "stroke-width": 2.2 });
+  el("circle", { cx: C, cy: C, r: R.out - 6, fill: "none", stroke: cv("--ink"), "stroke-width": .8 });
+  for (let h = 0; h < 24; h++) {
+    const [x1,y1] = pt(R.brO, h*15), [x2,y2] = pt(R.brO + (h % 2 ? 10 : 5), h*15);
+    el("line", { x1, y1, x2, y2, stroke: cv("--muted"), "stroke-width": 1 });
+  }
+  for (let h = 1; h < 24; h += 2) {
+    const [x,y] = pt(R.hr - 2, h*15);
+    el("text", { x, y: y + 6, "text-anchor": "middle", class: "en", "font-size": 18, fill: cv("--muted") }, svg, h);
+  }
+  [[0,"midnight"],[180,"noon"]].forEach(([d,t]) => { const [x,y]=pt(R.hr-2,d); el("text",{x,y:y+6,"text-anchor":"middle",class:"it","font-size":16,fill:cv("--ink")},svg,t); });
+
+  // segments: organ ring + period ring
+  const segs = P.map((p, i) => {
+    const g = el("g", { class: "seg", tabindex: 0, role: "button", "aria-label": `${p.en} ${p.zh}, ${hrs(p.from)}` });
+    const a1 = i*30 - 15, a2 = i*30 + 15, col = cv(EL[p.el].v);
+    el("path", { d: arc(R.orI, R.brI, a1, a2), class: "fill", fill: col, "fill-opacity": .13, stroke: cv("--rule"), "stroke-width": 1 }, g);
+    el("path", { d: arc(R.brI, R.brO, a1, a2), fill: "transparent", stroke: cv("--rule"), "stroke-width": 1 }, g);
+    // period ring: English main, Chinese sub
+    // curved along the ring so it never spills into the organ ring
+    const c = (i*30 + 360) % 360, top = c < 90 || c > 270;
+    const curve = (r, id, size, cls, fill, txt, ls) => {
+      const [sx,sy] = pt(r, top ? c - 14 : c + 14), [ex,ey] = pt(r, top ? c + 14 : c - 14);
+      el("path", { id, d: `M${sx},${sy} A${r},${r} 0 0 ${top ? 1 : 0} ${ex},${ey}`, fill: "none" }, g);
+      const t = el("text", { class: cls, "font-size": size, fill, "letter-spacing": ls || 0 }, g);
+      el("textPath", { href: "#" + id, startOffset: "50%", "text-anchor": "middle" }, t, txt);
+    };
+    const rMain = top ? R.brO - 22 : R.brI + 16, rSub = top ? R.brI + 12 : R.brO - 24;
+    curve(rMain, "pm" + i, 19, "en", cv("--ink"), `${p.py} · ${p.from}–${(p.from+2)%24}`);
+    curve(rSub, "ps" + i, 15, "zh", cv("--muted"), `${p.br}时`, 2);
+    let x, y;
+    // organ: English main title, Chinese subtitle
+    [x,y] = pt((R.orI + R.brI)/2 + 4, i*30);
+    const w = p.en.split(" ");
+    if (w.length === 2 && p.en.length > 11) {
+      el("text", { x, y: y - 22, "text-anchor": "middle", class: "en", "font-size": 24, fill: cv("--ink") }, g, w[0]);
+      el("text", { x, y: y + 4, "text-anchor": "middle", class: "en", "font-size": 24, fill: cv("--ink") }, g, w[1]);
+      el("text", { x, y: y + 30, "text-anchor": "middle", class: "zh", "font-size": 18, fill: col, "letter-spacing": 2 }, g, p.zh);
+    } else {
+      el("text", { x, y: y - 4, "text-anchor": "middle", class: "en", "font-size": 26, fill: cv("--ink") }, g, p.en);
+      el("text", { x, y: y + 22, "text-anchor": "middle", class: "zh", "font-size": 18, fill: col, "letter-spacing": 2 }, g, p.zh);
+    }
+    g.addEventListener("mouseenter", () => show(i, "hover"));
+    g.addEventListener("mouseleave", () => show(pinned ?? nowIdx(), pinned != null ? "pin" : "now"));
+    g.addEventListener("click", () => { pinned = (pinned === i) ? null : i; refresh(); });
+    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pinned = i; refresh(); } });
+    return g;
+  });
+
+  // element band with curved labels
+  for (let k = 0; k < 6; k++) {
+    const i = k*2, p = P[i], col = cv(EL[p.el].v);
+    el("path", { d: arc(R.elI, R.orI, i*30 - 15 + .6, i*30 + 45 - .6), fill: col });
+    const c = (i*30 + 15) % 360, top = c < 90 || c > 270, rm = (R.elI + R.orI)/2;
+    const r = top ? rm - 6 : rm + 6;
+    const [sx,sy] = pt(r, top ? c - 25 : c + 25), [ex,ey] = pt(r, top ? c + 25 : c - 25);
+    el("path", { id: "elp" + k, d: `M${sx},${sy} A${r},${r} 0 0 ${top ? 1 : 0} ${ex},${ey}`, fill: "none" });
+    const t = el("text", { class: "en", "font-size": 17, fill: cv("--paper"), "letter-spacing": 1.5 });
+    const tp = el("textPath", { href: "#elp" + k, startOffset: "50%", "text-anchor": "middle" }, t, p.el + " ");
+    el("tspan", { class: "zh", "font-size": 17 }, tp, EL[p.el].zh);
+  }
+
+  // centre
+  el("circle", { cx: C, cy: C, r: R.ctr, fill: cv("--paper"), stroke: cv("--ink"), "stroke-width": 1 });
+  el("circle", { cx: C, cy: C, r: R.ctr - 7, fill: "none", stroke: cv("--rule"), "stroke-width": .8 });
+  el("text", { x: C, y: C - 58, "text-anchor": "middle", class: "it", "font-size": 18, fill: cv("--muted"), "letter-spacing": 2 }, svg, "the");
+  el("text", { x: C, y: C - 8, "text-anchor": "middle", class: "en", "font-size": 52, fill: cv("--ink") }, svg, "Organ Clock");
+  el("text", { x: C, y: C + 28, "text-anchor": "middle", class: "zh", "font-size": 22, fill: cv("--muted"), "letter-spacing": 8 }, svg, "子午流注");
+  el("line", { x1: C - 46, y1: C + 52, x2: C + 46, y2: C + 52, stroke: cv("--rule"), "stroke-width": 1 });
+  el("text", { x: C, y: C + 80, "text-anchor": "middle", class: "it", "font-size": 17, fill: cv("--muted") }, svg, "Qi through the twelve meridians");
+  el("text", { x: C, y: C + 103, "text-anchor": "middle", class: "zh", "font-size": 14, fill: cv("--muted"), "letter-spacing": 3 }, svg, "十二经脉气血流注");
+
+  // live hand
+  const hand = el("g", {});
+  const handLine = el("line", { x1: C, y1: C, x2: C, y2: C, stroke: cv("--red"), "stroke-width": 2.4, "stroke-linecap": "round" }, hand);
+  const handDot = el("circle", { r: 6, fill: cv("--red") }, hand);
+  const handRing = el("circle", { r: 11, fill: "none", stroke: cv("--red"), "stroke-width": 1.2, opacity: .6 }, hand);
+
+  // panel
+  const $ = id => document.getElementById(id);
+  let pinned = null;
+  const nowIdx = () => { const h = new Date().getHours(); return Math.floor(((h + 1) % 24) / 2); };
+
+  function show(i, mode) {
+    const p = P[i], E = EL[p.el];
+    document.querySelector(".panel").style.setProperty("--el", cv(E.v));
+    const isNow = i === nowIdx();
+    $("badge").classList.toggle("picked", !isNow);
+    $("badgeText").textContent = isNow ? "Right now" : (mode === "hover" ? "Exploring" : "Selected");
+    $("badgeZh").textContent = isNow ? "此时" : (mode === "hover" ? "浏览" : "已选");
+    $("pOrgan").textContent = p.en;
+    $("pOrganZh").textContent = p.zh;
+    $("pHours").innerHTML = hrs(p.from);
+    $("pBranch").innerHTML = `${p.py} <span class="zh">${p.br}时</span>`;
+    $("pMeridian").innerHTML = `${p.mer} <span class="zh">${p.merZh}</span>`;
+    $("pElement").innerHTML = `${p.el} <span class="zh">${E.zh}</span>`;
+    $("pTip").textContent = p.tip;
+    $("pTipZh").textContent = p.tipZh;
+    segs.forEach((g, k) => g.classList.toggle("selected", k === i && mode !== "now"));
+  }
+
+  function tick() {
+    const d = new Date(), h = d.getHours() + d.getMinutes() / 60;
+    const deg = h * 15;
+    const [x1,y1] = pt(R.brO + 2, deg), [x2,y2] = pt(R.out - 10, deg);
+    handLine.setAttribute("x1", x1); handLine.setAttribute("y1", y1);
+    handLine.setAttribute("x2", x2); handLine.setAttribute("y2", y2);
+    handDot.setAttribute("cx", x2); handDot.setAttribute("cy", y2);
+    handRing.setAttribute("cx", x2); handRing.setAttribute("cy", y2);
+    const n = nowIdx();
+    segs.forEach((g, k) => g.classList.toggle("now", k === n));
+    $("clockTime").textContent = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  }
+  function refresh() {
+    $("nowBtn").hidden = pinned == null;
+    show(pinned ?? nowIdx(), pinned != null ? "pin" : "now");
+  }
+  $("nowBtn").addEventListener("click", () => { pinned = null; refresh(); });
+  tick(); refresh();
+  setInterval(() => { tick(); if (pinned == null) refresh(); }, 30000);
+
+  // follow the site's light / dark theme when embedded on yuzozo.com
+  function syncTheme() {
+    let t = null;
+    try { t = window.parent.document.documentElement.getAttribute("saved-theme"); } catch (e) {}
+    if (!t && window.matchMedia) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.classList.toggle("dark", t === "dark");
+  }
+  syncTheme();
+  try {
+    new MutationObserver(syncTheme).observe(window.parent.document.documentElement, { attributes: true, attributeFilter: ["saved-theme"] });
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

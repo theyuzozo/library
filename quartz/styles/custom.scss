@@ -417,3 +417,13 @@ article.home .card-en, article.home .recent-title { font-weight: 500; }
 :root[reader-mode="on"] .sidebar.right {
   opacity: 1 !important;
 }
+
+// Organ Clock embed
+iframe.organ-clock-frame {
+  width: 100%;
+  height: 800px;
+  border: 0;
+  display: block;
+  margin: 0.5rem 0 1.5rem;
+  @media all and #{$mobile} { height: 960px; }
+}
